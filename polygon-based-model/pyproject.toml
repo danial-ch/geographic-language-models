@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "geopoly-language-model"
+version = "0.1.0"
+readme = "README.md"
+description = "Polygon generation from text and mixed reference geometries"
+requires-python = ">=3.10"
+dynamic = ["dependencies"]
+
+[tool.setuptools.dynamic]
+dependencies = {file = "requirements.txt"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+geopoly = ["vendor/polyformer/*.py", "vendor/polyformer/LICENSE", "vendor/polyformer/NOTICE", "vendor/polyformer/FAIRSEQ_LICENSE", "vendor/poly2vec/LICENSE", "vendor/provenance.json"]

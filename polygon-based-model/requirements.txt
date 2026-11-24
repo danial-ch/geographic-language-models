@@ -1,0 +1,5 @@
+numpy==1.26.4
+Shapely==2.0.6
+torch==2.6.0
+transformers==4.46.3
+triangle==20250106

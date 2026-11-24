@@ -1,0 +1,72 @@
+[
+  {
+    "source": "Poly2Vec/poly2vec-main/models/poly2vec.py",
+    "source_sha256": "d8ceab5b65165bfb165e6ef5fa494c6b3a3c6537d3c1b51baf1ee25c45a2d4bd",
+    "included_definitions": [
+      "MLP",
+      "SimpleMLP",
+      "Poly2Vec"
+    ],
+    "destination": "src/geopoly/vendor/poly2vec/model.py",
+    "modifications": [
+      "Adapted forward to consume cached complex polygon Fourier features; removed unused raw-geometry dispatch and encode alias.",
+      "Removed a commented-out layer; retained neural layer names and dimensions for checkpoint compatibility."
+    ]
+  },
+  {
+    "source": "PolyFormer/fairseq/fairseq/incremental_decoding_utils.py",
+    "source_sha256": "c4b4392a4ccf218ee0efa9f2f9c878606c6459f6b489235eaf47367231890de3",
+    "included_definitions": [
+      "FairseqIncrementalState",
+      "with_incremental_state"
+    ],
+    "destination": "src/geopoly/vendor/polyformer/incremental.py"
+  },
+  {
+    "source": "PolyFormer/fairseq/fairseq/modules/fairseq_dropout.py",
+    "source_sha256": "59d0000b9a9b5eb50592bf0b5d308a0397946468bd0f59224cc407cd28b4d0c5",
+    "included_definitions": [
+      "FairseqDropout"
+    ],
+    "destination": "src/geopoly/vendor/polyformer/dropout.py"
+  },
+  {
+    "source": "PolyFormer/models/polyformer/unify_multihead_attention.py",
+    "source_sha256": "2d473611e8ba9b269b47b143e1f5a4052a73fb473894517c3add4d31c2d1fd26",
+    "included_definitions": [
+      "MultiheadAttention"
+    ],
+    "destination": "src/geopoly/vendor/polyformer/attention.py"
+  },
+  {
+    "source": "PolyFormer/models/polyformer/unify_transformer_layer.py",
+    "source_sha256": "ea89291a47cf7e5cc3394aed2522e97e46423cb17568ab96b88471f3d78f6306",
+    "included_definitions": [
+      "drop_path",
+      "DropPath",
+      "TransformerDecoderLayer"
+    ],
+    "destination": "src/geopoly/vendor/polyformer/layers.py"
+  },
+  {
+    "source": "PolyFormer/models/polyformer/unify_transformer.py",
+    "source_sha256": "ed6d4a00b70ff928ecd3fe1881d3cc8867b3b1be972a032ef83575f13a23b799",
+    "included_definitions": [
+      "make_token_bucket_position",
+      "make_image_bucket_position",
+      "Embedding",
+      "Linear",
+      "MLP",
+      "TransformerDecoder"
+    ],
+    "destination": "src/geopoly/vendor/polyformer/transformer.py"
+  },
+  {
+    "source": "Poly2Vec/poly2vec-main/models/fourier_encoder.py",
+    "destination": "src/geopoly/vendor/poly2vec/fourier_encoder.py",
+    "modifications": [
+      "Retained polygon Fourier transform and its helpers; removed unused point, line, polyline and batch-dispatch methods."
+    ],
+    "source_sha256": "8a05f9de09f164447a082a2d0e0a9e22c389cfc9ec2d8e4df7ab1beb6ecefcc1"
+  }
+]

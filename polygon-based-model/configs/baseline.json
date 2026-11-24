@@ -1,0 +1,17 @@
+{
+  "seed": 2026,
+  "epochs": 20,
+  "batch_size": 8,
+  "learning_rate": 0.0005,
+  "weight_decay": 0.001,
+  "gradient_clip": 5.0,
+  "patience": 5,
+  "minimum_epochs": 6,
+  "augment_reference_ids": true,
+  "max_references": 12,
+  "max_parts": 16,
+  "max_text_tokens": 192,
+  "minimum_target_span": 1e-06,
+  "minimum_target_representation_iou": 0.9,
+  "validation_fraction": 0.1
+}
