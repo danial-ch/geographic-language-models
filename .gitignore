@@ -221,3 +221,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local files and polygon-model runtime artifacts
+.DS_Store
+polygon-based-model/prepared/
+polygon-based-model/results/
+polygon-based-model/outputs/
+polygon-based-model/**/*.pt

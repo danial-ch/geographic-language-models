@@ -9,6 +9,7 @@ from shapely.geometry import Polygon
 from shapely.geometry.polygon import orient
 from transformers import BertModel, BertTokenizerFast
 from .model import geometry_encoder
+from .device import resolve_device
 
 
 def leaves(geometry):
@@ -134,12 +135,14 @@ def polygon_fourier(polygon, encoder):
 
 
 class FeatureEncoder:
-    def __init__(self, bert="bert-base-uncased", local_only=False):
+    def __init__(self, bert="bert-base-uncased", local_only=False, device="cpu"):
+        self.device = resolve_device(device)
         self.tokenizer = BertTokenizerFast.from_pretrained(bert, local_files_only=local_only)
-        self.bert = BertModel.from_pretrained(bert, local_files_only=local_only).eval()
+        self.bert = BertModel.from_pretrained(bert, local_files_only=local_only).to(self.device).eval()
         self.bert.requires_grad_(False)
         self.fourier_encoder = geometry_encoder().ft_encoder
         self.fourier_cache = {}
+        self.text_cache = {}
 
     @torch.no_grad()
     def encode(self, identity, text, labels, references, target=None):
@@ -194,13 +197,21 @@ class FeatureEncoder:
         variants = []
         for reverse in ([False, True] if len(references) > 1 else [False]):
             marked, identities = marked_text(text, labels, reverse)
-            tokens = self.tokenizer(marked, return_tensors="pt", return_offsets_mapping=True)
-            offsets = tokens.pop("offset_mapping")[0].tolist()
-            hidden = self.bert(**tokens).last_hidden_state[0].cpu()
+            if marked in self.text_cache:
+                hidden, text_ids = self.text_cache.pop(marked)
+            else:
+                tokens = self.tokenizer(marked, return_tensors="pt", return_offsets_mapping=True)
+                offsets = tokens.pop("offset_mapping")[0].tolist()
+                tokens = {key: value.to(self.device) for key, value in tokens.items()}
+                hidden = self.bert(**tokens).last_hidden_state[0].cpu()
+                text_ids = marker_ids(marked, offsets)
+                if len(self.text_cache) >= 2048:
+                    self.text_cache.pop(next(iter(self.text_cache)))
+            self.text_cache[marked] = (hidden, text_ids)
             variants.append(
                 dict(
                     text_hidden=hidden,
-                    text_reference_ids=marker_ids(marked, offsets),
+                    text_reference_ids=text_ids,
                     identities=identities,
                 )
             )

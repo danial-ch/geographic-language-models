@@ -58,7 +58,9 @@ def validate(record, refs, target, config, tokenizer, inference=False):
             or len(target.interiors) > 1
         ):
             raise ValueError("unsupported_target")
-        if any(geometry_hash(target) == geometry_hash(g) for g in refs):
+        if not config.get("allow_target_equals_reference", False) and any(
+            geometry_hash(target) == geometry_hash(g) for g in refs
+        ):
             raise ValueError("target_equals_reference")
         origin, scale = shared_frame(refs, text)
         coords = (shapely.get_coordinates(target) - origin) / scale + 0.5
@@ -66,14 +68,17 @@ def validate(record, refs, target, config, tokenizer, inference=False):
             raise ValueError("target_outside_frame")
         if float((coords.max(0) - coords.min(0)).max()) < config["minimum_target_span"]:
             raise ValueError("target_below_resolution")
-        approx = Polygon(ring_samples(target), [ring_samples(Polygon(h)) for h in target.interiors])
-        if (
-            not approx.is_valid
-            or approx.area <= 0
-            or approx.intersection(target).area / approx.union(target).area
-            < config["minimum_target_representation_iou"]
-        ):
-            raise ValueError("target_vertex_representation")
+        if config.get("check_target_representation", True):
+            approx = Polygon(
+                ring_samples(target), [ring_samples(Polygon(h)) for h in target.interiors]
+            )
+            if (
+                not approx.is_valid
+                or approx.area <= 0
+                or approx.intersection(target).area / approx.union(target).area
+                < config["minimum_target_representation_iou"]
+            ):
+                raise ValueError("target_vertex_representation")
     return text, labels
 
 
@@ -84,6 +89,8 @@ def main():
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--bert", default="bert-base-uncased")
     parser.add_argument("--local-only", action="store_true")
+    parser.add_argument("--device", default="auto", help="Device for frozen BERT; geometry processing stays on CPU")
+    parser.add_argument("--threads", type=int, default=4)
     parser.add_argument(
         "--split-file", type=Path, help="Mapping of train/validation/test to IDs or records"
     )
@@ -123,7 +130,8 @@ def main():
         for r in raw
         if r.get("source") == "test" and r.get("target_wikipedia")
     }
-    encoder = FeatureEncoder(args.bert, args.local_only)
+    torch.set_num_threads(args.threads)
+    encoder = FeatureEncoder(args.bert, args.local_only, device=args.device)
     candidates, excluded = [], Counter()
     for r in raw:
         if requested and r["id"] not in requested:
@@ -147,6 +155,7 @@ def main():
     splits = {name: [] for name in ["train", "validation", "test", "predict"]}
     seen_target, seen_refs, seen_titles = set(), set(), set()
     pending = []
+    requested_groups = {}
     for r, refs, target, text, labels in candidates:
         th = geometry_hash(target) if target is not None else None
         rh = tuple(sorted(geometry_hash(g) for g in refs))
@@ -154,10 +163,18 @@ def main():
         if not args.inference and (
             th in seen_target or rh in seen_refs or (title and title in seen_titles)
         ):
-            if requested:
-                raise ValueError("Requested split contains repeated target or entire reference set")
-            excluded["duplicate_target_or_reference_set"] += 1
-            continue
+            if not requested:
+                excluded["duplicate_target_or_reference_set"] += 1
+                continue
+        if requested:
+            # Explicit grouped splits may retain repeated geometry within one split.
+            keys = [("target", th), ("references", rh)]
+            if title:
+                keys.append(("title", title))
+            for key in keys:
+                previous = requested_groups.setdefault(key, requested[r["id"]])
+                if previous != requested[r["id"]]:
+                    raise ValueError("Requested splits share a target, reference set, or target title")
         seen_target.add(th)
         seen_refs.add(rh)
         if title:
@@ -179,6 +196,7 @@ def main():
     for i, (split, r, refs, target, text, labels) in enumerate(pending, 1):
         split = assignment[r["id"]] if split == "pending" else split
         row = encoder.encode(r["id"], text, labels, refs, target)
+        row.update(source=r.get("source", "unknown"), operator=r.get("operator", "unknown"))
         name = "features/" + hashlib.sha256(str(r["id"]).encode()).hexdigest() + ".pt"
         torch.save(row, args.output / name)
         splits[split].append({"id": r["id"], "file": name})

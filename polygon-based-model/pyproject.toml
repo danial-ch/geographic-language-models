@@ -5,7 +5,6 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "geopoly-language-model"
 version = "0.1.0"
-readme = "README.md"
 description = "Polygon generation from text and mixed reference geometries"
 requires-python = ">=3.10"
 dynamic = ["dependencies"]

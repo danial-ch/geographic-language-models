@@ -14,6 +14,7 @@ from geopoly.losses import training_loss
 from geopoly.evaluate import evaluate
 from geopoly.features import boundary_fourier, polygon_fourier
 from geopoly.prepare import load_geometry, validate
+from geopoly.device import resolve_device, move_batch, portable_state
 
 
 def sample(hole=False, multiple=False):
@@ -59,6 +60,55 @@ class PipelineTests(unittest.TestCase):
         torch.set_num_threads(2)
         torch.manual_seed(10)
         cls.model = PolygonModel(-1.0)
+
+    def test_device_selection_and_portable_state(self):
+        self.assertEqual(resolve_device("cpu").type, "cpu")
+        self.assertTrue(all(v.device.type == "cpu" for v in portable_state(self.model).values()))
+        with self.assertRaises(ValueError):
+            resolve_device("meta")
+        if not torch.cuda.is_available():
+            with self.assertRaises(RuntimeError):
+                resolve_device("cuda")
+
+    @unittest.skipUnless(torch.cuda.is_available(), "CUDA hardware required")
+    def test_cuda_forward_backward_and_cpu_checkpoint(self):
+        cpu = PolygonModel(-1.0).eval()
+        gpu = PolygonModel(-1.0).cuda().eval()
+        gpu.load_state_dict(cpu.state_dict())
+        rows = [sample(), sample(hole=True, multiple=True)]
+        batch = collate(rows)
+        with torch.no_grad():
+            expected = cpu(batch)
+            actual = gpu(move_batch(batch, "cuda"))
+        for key in expected:
+            self.assertTrue(torch.allclose(expected[key], actual[key].cpu(), atol=2e-4, rtol=2e-4), key)
+        gpu.train()
+        loss = training_loss(gpu(move_batch(batch, "cuda")), move_batch(batch, "cuda"))["total"]
+        loss.backward()
+        self.assertTrue(all(torch.isfinite(p.grad).all() for p in gpu.parameters() if p.grad is not None))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "gpu.pt"
+            torch.save(dict(state=portable_state(gpu), initial_log_size=-1.0), path)
+            restored, _ = load_model(path)
+            self.assertTrue(all(v.device.type == "cpu" for v in restored.state_dict().values()))
+            with torch.no_grad():
+                expected = gpu.generate(move_batch(batch, "cuda"))
+                actual = restored.generate(batch)
+            self.assertTrue(torch.allclose(expected["outer_xy"].cpu(), actual["outer_xy"], atol=2e-4, rtol=2e-4))
+
+    def test_synthetic_filter_policy(self):
+        polygon = Polygon([(0, 0), (1, 0), (1, 1), (0, 1)])
+        record = dict(id="same-region", description="TARGET is within LOCATION_1",
+                      references=[dict(id="LOCATION_1", geometry=mapping(polygon))],
+                      target=mapping(polygon))
+        config = json.loads((Path(__file__).parents[1] / "configs/baseline.json").read_text())
+        class Tokenizer:
+            def __call__(self, text):
+                return {"input_ids": text.split()}
+        with self.assertRaisesRegex(ValueError, "target_equals_reference"):
+            validate(record, [polygon], polygon, config, Tokenizer())
+        config.update(allow_target_equals_reference=True, check_target_representation=False)
+        validate(record, [polygon], polygon, config, Tokenizer())
 
     def test_direct_geojson_inputs_and_large_geometry(self):
         angles = np.linspace(0, 2 * np.pi, 50001)

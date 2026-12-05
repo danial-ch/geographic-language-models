@@ -2,6 +2,8 @@
 
 from types import SimpleNamespace
 import math
+from contextlib import nullcontext
+from torch.nn.attention import SDPBackend, sdpa_kernel
 import torch
 from torch import nn
 from .vendor.poly2vec.model import Poly2Vec
@@ -89,7 +91,10 @@ class PolygonModel(nn.Module):
         mask = torch.cat(
             [batch["ref_padding"], batch["geometry_padding"], batch["text_padding"]], 1
         )
-        memory = self.fusion(tokens, src_key_padding_mask=mask)
+        # CPU flash-attention backward can produce nonfinite gradients.
+        context = sdpa_kernel(SDPBackend.MATH) if tokens.device.type == "cpu" and self.training else nullcontext()
+        with context:
+            memory = self.fusion(tokens, src_key_padding_mask=mask)
         return {
             "encoder_out": [memory.transpose(0, 1)],
             "encoder_padding_mask": [mask],

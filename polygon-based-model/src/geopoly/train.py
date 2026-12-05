@@ -1,4 +1,4 @@
-"""Resumable CPU training of the single-model baseline."""
+"""Resumable CPU or CUDA training of the single-model baseline."""
 
 import argparse
 import hashlib
@@ -12,19 +12,22 @@ import torch
 from .data import PreparedDataset, collate
 from .model import PolygonModel
 from .losses import training_loss
+from .gradients import clip_grad_norm
 from .evaluate import evaluate
+from .device import resolve_device, move_batch, portable_state
 
 
 def save(path, model, optimizer, progress):
     temporary = path.with_suffix(".tmp")
     torch.save(
         dict(
-            state=model.state_dict(),
+            state=portable_state(model),
             optimizer=optimizer.state_dict(),
             progress=progress,
             initial_log_size=progress["initial_log_size"],
             rng=dict(
-                python=random.getstate(), numpy=np.random.get_state(), torch=torch.get_rng_state()
+                python=random.getstate(), numpy=np.random.get_state(), torch=torch.get_rng_state(),
+                cuda=torch.cuda.get_rng_state_all() if next(model.parameters()).is_cuda else None
             ),
         ),
         temporary,
@@ -38,12 +41,16 @@ def main():
     parser.add_argument("--config", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--resume", type=Path)
+    parser.add_argument("--device", default="auto", help="auto, cpu, cuda, or cuda:N")
+    parser.add_argument("--threads", type=int, default=4)
     args = parser.parse_args()
     config = json.loads(args.config.read_text())
     args.output.mkdir(parents=True, exist_ok=True)
     if (args.output / "last.pt").exists() and not args.resume:
         raise ValueError("Run exists; provide --resume or choose a new output directory")
-    torch.set_num_threads(4)
+    device = resolve_device(args.device)
+    torch.set_num_threads(args.threads)
+    print(f"Training device: {device}", flush=True)
     random.seed(config["seed"])
     np.random.seed(config["seed"])
     torch.manual_seed(config["seed"])
@@ -57,7 +64,7 @@ def main():
             [collate([train[i]])["target_log_size"].reshape(-1) for i in range(len(train))]
         ).median()
     )
-    model = PolygonModel(initial)
+    model = PolygonModel(initial).to(device)
     optimizer = torch.optim.AdamW(
         model.parameters(), lr=config["learning_rate"], weight_decay=config["weight_decay"]
     )
@@ -87,6 +94,10 @@ def main():
         random.setstate(saved["rng"]["python"])
         np.random.set_state(saved["rng"]["numpy"])
         torch.set_rng_state(saved["rng"]["torch"])
+        cuda_rng = saved["rng"].get("cuda")
+        if device.type == "cuda" and cuda_rng:
+            for index, state in enumerate(cuda_rng[:torch.cuda.device_count()]):
+                torch.cuda.set_rng_state(state, index)
     stopping = [False]
 
     def stop(*_):
@@ -109,14 +120,13 @@ def main():
                 progress["cursor"] : progress["cursor"] + config["batch_size"]
             ]
             batch = collate([train[i] for i in indices], augment=config["augment_reference_ids"])
+            batch = move_batch(batch, device)
             optimizer.zero_grad(set_to_none=True)
             loss = training_loss(model(batch), batch)["total"]
             if not torch.isfinite(loss):
                 raise ValueError("Nonfinite training loss")
             loss.backward()
-            torch.nn.utils.clip_grad_norm_(
-                model.parameters(), config["gradient_clip"], error_if_nonfinite=True
-            )
+            clip_grad_norm(model.parameters(), config["gradient_clip"])
             optimizer.step()
             progress["step"] += 1
             progress["cursor"] += len(indices)
@@ -132,7 +142,7 @@ def main():
             progress["no_improvement"] = 0
             temporary = args.output / "best.tmp"
             torch.save(
-                dict(state=model.state_dict(), initial_log_size=initial, epoch=progress["epoch"]),
+                dict(state=portable_state(model), initial_log_size=initial, epoch=progress["epoch"]),
                 temporary,
             )
             temporary.replace(args.output / "best.pt")
@@ -152,7 +162,8 @@ def main():
         save(args.output / "last.pt", model, optimizer, progress)
         print(json.dumps(progress["history"][-1]), flush=True)
         if (
-            progress["epoch"] >= config["minimum_epochs"]
+            config["patience"] > 0
+            and progress["epoch"] >= config["minimum_epochs"]
             and progress["no_improvement"] >= config["patience"]
         ):
             break

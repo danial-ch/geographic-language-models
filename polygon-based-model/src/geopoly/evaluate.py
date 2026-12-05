@@ -10,6 +10,7 @@ from shapely.geometry import Polygon, shape, mapping
 from shapely.geometry.polygon import orient
 from .data import PreparedDataset, collate
 from .model import load_model
+from .device import resolve_device, move_batch, model_device
 
 
 def prediction_geometry(prediction, i, row):
@@ -45,7 +46,7 @@ def evaluate(model, dataset, batch_size=8):
     records = []
     for start in range(0, len(dataset), batch_size):
         rows = [dataset[i] for i in range(start, min(start + batch_size, len(dataset)))]
-        pred = model.generate(collate(rows, targets=False))
+        pred = model.generate(move_batch(collate(rows, targets=False), model_device(model)))
         for i, row in enumerate(rows):
             if row.get("target_geometry") is None:
                 raise ValueError("Evaluation requires target geometry")
@@ -64,6 +65,8 @@ def evaluate(model, dataset, batch_size=8):
             records.append(
                 dict(
                     id=row["id"],
+                    source=row.get("source", "unknown"),
+                    operator=row.get("operator", "unknown"),
                     n_references=row["nrefs"],
                     target_has_hole=bool(target.interiors),
                     valid=valid,
@@ -78,6 +81,10 @@ def evaluate(model, dataset, batch_size=8):
     return dict(
         overall=summarize(records),
         valid_only=summarize([r for r in records if r["valid"]]),
+        by_operator={name: summarize([r for r in records if r["operator"] == name])
+                     for name in sorted({r["operator"] for r in records})},
+        by_source={name: summarize([r for r in records if r["source"] == name])
+                   for name in sorted({r["source"] for r in records})},
         by_reference_count={
             str(n): summarize([r for r in records if r["n_references"] == n])
             for n in sorted({r["n_references"] for r in records})
@@ -96,9 +103,12 @@ def main():
     parser.add_argument("--checkpoint", type=Path, required=True)
     parser.add_argument("--split", choices=["train", "validation", "test"], default="test")
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--device", default="auto")
+    parser.add_argument("--threads", type=int, default=4)
     args = parser.parse_args()
-    torch.set_num_threads(4)
+    torch.set_num_threads(args.threads)
     model, _ = load_model(args.checkpoint)
+    model.to(resolve_device(args.device))
     data = PreparedDataset(args.features, args.split)
     if not len(data):
         raise ValueError("Requested split is empty")
