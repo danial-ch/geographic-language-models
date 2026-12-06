@@ -268,7 +268,20 @@ Both reference polygons are rasterized on a shared 256 × 256 grid to preserve t
 
 ### Two-image LISA + SAM architecture
 
-![Two-image LISA + SAM architecture](image-based-model/docs/two-image-lisa-architecture.png)
+The prototype takes a spatial description and two reference polygons as input.
+Each polygon is rendered in a separate image on the same grid. This keeps both
+outlines visible where they overlap and preserves their relative positions.
+
+1. **Encode the references and text.** CLIP encodes each image separately.
+   LISA processes the resulting visual tokens alongside the spatial description
+   and generates a `[SEG]` token, which is used to create a segmentation prompt.
+2. **Combine the spatial features.** SAM encodes the two images separately.
+   The prototype averages their feature maps at corresponding grid locations.
+3. **Predict the target region.** The SAM decoder uses the segmentation prompt
+   and averaged features to predict a binary mask on the original grid.
+
+The prototype uses pretrained LISA-7B-v1 weights without fine-tuning. The
+ground-truth mask is used only for evaluation.
 
 Each reference polygon is rendered in a separate image so both outlines remain visible where they overlap.
 
