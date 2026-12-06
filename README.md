@@ -259,3 +259,43 @@ python -m unittest discover -s tests -v
 ```
 
 ## Image-based model
+
+This approach predicts a binary mask for an unnamed geographic region from a spatial description and two reference polygons. The experiments focus on the **Between** relation and include a zero-shot CLIPSeg baseline and a preliminary two-image LISA + SAM prototype.
+
+### Inputs and rasterization
+
+Both reference polygons are rasterized on a shared 256 × 256 grid to preserve their relative positions. The grid extent is calculated from the reference geometries alone. The target geometry is rasterized on the same grid for evaluation and is not supplied to either model.
+
+### Two-image LISA + SAM architecture
+
+![Two-image LISA + SAM architecture](image-based-model/docs/two-image-lisa-architecture.png)
+
+Each reference polygon is rendered in a separate image so both outlines remain visible where they overlap.
+
+1. **Vision-language encoding:** A CLIP vision encoder processes the two reference images separately. LISA receives their visual tokens in reference order alongside the spatial description. The hidden representation associated with the generated `[SEG]` token is projected into a segmentation prompt.
+2. **Spatial feature fusion:** The Segment Anything Model (SAM) encodes each image separately. The prototype averages the two feature maps at corresponding grid locations without learned fusion weights.
+3. **Mask prediction:** The SAM decoder combines the averaged image features with the segmentation prompt. The resulting mask logits are resized to the original grid and thresholded at zero to produce one binary mask.
+
+The prototype uses the released `xinlai/LISA-7B-v1` checkpoint for inference. No model weights were updated on the geographic dataset.
+
+### Zero-shot CLIPSeg baseline
+
+The baseline renders both reference polygons in red and blue in one image. The pretrained `CIDAS/clipseg-rd64-refined` checkpoint receives this image and a text prompt describing the target region. A probability threshold of `0.5` converts the pixel scores into a binary mask. The model was not fine-tuned, and the threshold was not tuned on the test set.
+
+### Evaluation and results
+
+CLIPSeg was evaluated on **341 held-out Between examples** from the single-operator dataset. Metrics were calculated per example and averaged across the test set, including two empty predictions.
+
+| Model | Examples | Mean IoU | Mean Dice | Mean precision | Mean recall |
+|---|---:|---:|---:|---:|---:|
+| Zero-shot CLIPSeg | 341 | 0.0011 | 0.0021 | 0.0030 | 0.0018 |
+
+Under this setup, the predicted masks showed little overlap with the intended target regions.
+
+The two-image LISA + SAM prototype achieved **0.0742 IoU on one synthetic Between example**. A CUDA initialization error prevented a full evaluation. This single-example result is not directly comparable to the CLIPSeg test-set averages.
+
+### Third-party models
+
+- [CLIPSeg](https://huggingface.co/CIDAS/clipseg-rd64-refined): pretrained text-guided segmentation baseline.
+- [LISA](https://github.com/dvlab-research/LISA): vision-language model that produces a segmentation prompt from the generated `[SEG]` token.
+- [Segment Anything Model (SAM)](https://github.com/facebookresearch/segment-anything): image encoder and mask decoder used in the prototype.
