@@ -1,0 +1,66 @@
+{
+  "model": "xinlai/LISA-7B-v1",
+  "language_model": "4-bit",
+  "sam_precision": "float32",
+  "inputs": "two separate images aligned to one map grid, plus text",
+  "fusion": "untrained arithmetic mean of SAM feature maps",
+  "training_performed": false,
+  "target_definition": "rectangular gap for these synthetic aligned squares",
+  "results": [
+    {
+      "case": "between_original",
+      "query": "Both images use the same map grid. Please segment the region between LOCATION_1 and LOCATION_2.",
+      "predicted_pixels": 34234,
+      "all_scores_finite": true,
+      "iou": 0.07422581675002661,
+      "response": "Sure, the segmentation result is [SEG]  .</s>",
+      "target_pixels": 6144
+    },
+    {
+      "case": "between_moved_reference",
+      "query": "Both images use the same map grid. Please segment the region between LOCATION_1 and LOCATION_2.",
+      "predicted_pixels": 9784,
+      "all_scores_finite": true,
+      "iou": 0.009580650227736768,
+      "response": "Sure, the segmentation result is [SEG]  .</s>",
+      "target_pixels": 3072
+    },
+    {
+      "case": "between_missing_reference",
+      "query": "Both images use the same map grid. Please segment the region between LOCATION_1 and LOCATION_2.",
+      "predicted_pixels": 3850,
+      "all_scores_finite": true,
+      "iou": null,
+      "response": "Sure, the segmentation result is [SEG]  .</s>"
+    },
+    {
+      "case": "select_reference_a",
+      "query": "Both images use the same map grid. Please segment the red square in LOCATION_1.",
+      "predicted_pixels": 21052,
+      "all_scores_finite": true,
+      "iou": 0.14592437773133193,
+      "response": "Sure, the segmentation result is [SEG]  .</s>",
+      "target_pixels": 3072
+    }
+  ],
+  "sensitivity_comparisons": {
+    "between_moved_reference": {
+      "mean_absolute_probability_change": 0.35657984018325806,
+      "fraction_of_binary_pixels_changed": 0.421783447265625
+    },
+    "between_missing_reference": {
+      "mean_absolute_probability_change": 0.3961549997329712,
+      "fraction_of_binary_pixels_changed": 0.463623046875
+    },
+    "select_reference_a": {
+      "mean_absolute_probability_change": 0.21101322770118713,
+      "fraction_of_binary_pixels_changed": 0.25433349609375
+    }
+  },
+  "limitations": [
+    "Synthetic diagnostic cases, not dataset-wide evaluation.",
+    "Mean feature fusion has not been trained.",
+    "Output changes alone do not prove correct spatial reasoning.",
+    "The missing-reference case has no defined target or IoU."
+  ]
+}

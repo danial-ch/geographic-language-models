@@ -1,0 +1,45 @@
+{
+  "model": "xinlai/LISA-7B-v1",
+  "language_model": "4-bit",
+  "sam_precision": "float32",
+  "inputs": "two separate images aligned to one map grid, plus text",
+  "fusion": "mean versus A-only versus B-only SAM features",
+  "training_performed": false,
+  "target_definition": "reference A red square in all three cases",
+  "results": [
+    {
+      "case": "select_a_mean",
+      "query": "Please segment the red square in LOCATION_1.",
+      "predicted_pixels": 5847,
+      "all_scores_finite": true,
+      "iou": 0.45166015625,
+      "response": "Sure, it is [SEG]  .</s>",
+      "target_pixels": 3072
+    },
+    {
+      "case": "select_a_a_only",
+      "query": "Please segment the red square in LOCATION_1.",
+      "predicted_pixels": 3089,
+      "all_scores_finite": true,
+      "iou": 0.9944966008416963,
+      "response": "Sure, it is [SEG]  .</s>",
+      "target_pixels": 3072
+    },
+    {
+      "case": "select_a_b_only",
+      "query": "Please segment the red square in LOCATION_1.",
+      "predicted_pixels": 3115,
+      "all_scores_finite": true,
+      "iou": 0.0,
+      "response": "Sure, it is [SEG]  .</s>",
+      "target_pixels": 3072
+    }
+  ],
+  "sensitivity_comparisons": {},
+  "limitations": [
+    "Synthetic diagnostic cases, not dataset-wide evaluation.",
+    "Mean feature fusion has not been trained.",
+    "Output changes alone do not prove correct spatial reasoning.",
+    "The missing-reference case has no defined target or IoU."
+  ]
+}

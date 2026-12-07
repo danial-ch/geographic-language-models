@@ -1,0 +1,32 @@
+{
+  "files": {
+    "text": 20000,
+    "code": 20000,
+    "geojson": 20000
+  },
+  "unique_ids": 20000,
+  "operators": {
+    "Distance": 4175,
+    "Adjacent": 3996,
+    "SubLocation": 4204,
+    "Proximate": 3918,
+    "Between": 3707
+  },
+  "reference_counts": {
+    "1": 16293,
+    "2": 3707
+  },
+  "eligible": 3528,
+  "eligible_by_split": {
+    "validation": 322,
+    "train": 2865,
+    "test": 341
+  },
+  "excluded_reasons": {
+    "not_between|not_exactly_two_named_references|placeholder_mismatch": 16293,
+    "TARGET_invalid": 179
+  },
+  "eligible_clipped_targets": 0,
+  "eligible_coverage_below_99pct": 0,
+  "grid_size": 256
+}

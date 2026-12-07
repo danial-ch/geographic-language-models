@@ -1,0 +1,9 @@
+{
+  "case": "between_moved_reference",
+  "query": "Both images use the same map grid. Please segment the region between LOCATION_1 and LOCATION_2.",
+  "predicted_pixels": 9784,
+  "all_scores_finite": true,
+  "iou": 0.009580650227736768,
+  "response": "Sure, the segmentation result is [SEG]  .</s>",
+  "target_pixels": 3072
+}

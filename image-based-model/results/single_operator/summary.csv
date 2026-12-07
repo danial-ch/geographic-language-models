@@ -1,0 +1,2 @@
+method,attempted,evaluated,empty_predictions,statuses,mean_iou,mean_dice,mean_precision,mean_recall
+clipseg_test,341,341,2,"{""ok"": 339, ""ok_empty"": 2}",0.0010655423999046277,0.0021196711181111555,0.003042137439475709,0.0018396839393016535

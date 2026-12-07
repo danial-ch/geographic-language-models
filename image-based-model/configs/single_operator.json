@@ -1,0 +1,14 @@
+{
+  "purpose": "Documentation of the reported single-operator CLIPSeg evaluation; command-line defaults implement these values.",
+  "grid_size": 256,
+  "square_extent_side_multiplier": 1.4,
+  "raster_all_touched": false,
+  "split_hash_prefix": "bglm-2026-v1:",
+  "split_ratios": {"train": 0.8, "validation": 0.1, "test": 0.1},
+  "clipseg_checkpoint": "CIDAS/clipseg-rd64-refined",
+  "clipseg_revision": "999e0328d9e10b484360c477313983f9afdd7050",
+  "clipseg_probability_threshold": 0.5,
+  "lisa_checkpoint": "xinlai/LISA-7B-v1",
+  "lisa_mask_logit_threshold": 0.0,
+  "lisa_status": "experimental, not verified on CUDA in this package"
+}

@@ -1,0 +1,9 @@
+{
+  "case": "select_a_a_only",
+  "query": "Please segment the red square in LOCATION_1.",
+  "predicted_pixels": 3089,
+  "all_scores_finite": true,
+  "iou": 0.9944966008416963,
+  "response": "Sure, it is [SEG]  .</s>",
+  "target_pixels": 3072
+}
