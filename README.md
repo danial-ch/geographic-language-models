@@ -52,10 +52,11 @@ size head predicts two log-scale values, clamped to [−20, 0] before exponentia
 The decoder predicts local vertex offsets bounded to ±0.25 around exterior and
 hole contour priors. Final vertices are assembled as:
 
-$$
-\text{vertices} = \text{predicted center}
-+ \exp(\text{predicted log-size}) \odot \text{local boundary}.
-$$
+```text
+vertices = predicted_center + exp(predicted_log_size) * local_boundary
+```
+
+Multiplication is element-wise for the two coordinate axes.
 
 BERT remains frozen; the geometry neural layers, projections, fusion encoder,
 decoder, and output heads are trained.
@@ -93,13 +94,9 @@ spatial relationships are learned by the model.
 The loss is the numerical error minimized during training. Gradients of this loss
 are used to update the trainable weights.
 
-$$
-\mathcal{L} = \mathcal{L}_{location}
-+ 0.25\mathcal{L}_{size}
-+ 0.5\mathcal{L}_{boundary}
-+ 0.05\mathcal{L}_{Dice}
-+ 0.01\mathcal{L}_{hole}.
-$$
+```text
+L = L_location + 0.25 * L_size + 0.5 * L_boundary + 0.05 * L_Dice + 0.01 * L_hole
+```
 
 | Term | Calculation and purpose |
 |---|---|
@@ -109,14 +106,15 @@ $$
 | Dice | Soft-mask overlap of local predicted and target shapes on a 32 × 32 grid, including the optional hole. |
 | Hole | Binary cross-entropy between the predicted hole-presence logit and whether the target has a hole. |
 
-For soft predicted mask values $p_i$ and target mask values $y_i$:
+For soft predicted mask values `p_i` and target mask values `y_i`:
 
-$$
-\mathcal{L}_{Dice} = 1 -
-\frac{2\sum_i p_i y_i + \epsilon}
-{\sum_i p_i^2 + \sum_i y_i^2 + \epsilon},
-\qquad \epsilon = 10^{-6}.
-$$
+```text
+L_Dice = 1 - (2 * sum(p_i * y_i) + epsilon)
+             / (sum(p_i^2) + sum(y_i^2) + epsilon)
+epsilon = 1e-6
+```
+
+The sums run over all mask pixels.
 
 The predicted mask is the exterior mask multiplied by
 `(1 − predicted_hole_probability × hole_mask)`. Dice supervises **local shape**;
